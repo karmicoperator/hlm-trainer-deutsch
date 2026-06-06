@@ -1,0 +1,44 @@
+#!/bin/bash
+# shellcheck disable=SC1091
+set -e
+cd "$(dirname "$0")"
+
+BOLD='\033[1m'
+GREEN='\033[0;32m'
+NC='\033[0m'
+
+# Activate nvm if present (so node/npx are on PATH)
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh"
+
+# Source Homebrew shellenv if needed
+for BREW_BIN in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  [ -x "$BREW_BIN" ] && eval "$("$BREW_BIN" shellenv)" && break
+done
+
+# Ensure node is available
+if ! command -v node &>/dev/null; then
+  echo "Node.js nicht gefunden. Bitte zuerst ./setup ausführen."
+  exit 1
+fi
+
+# Build if dist/ is missing
+if [ ! -d "dist" ]; then
+  echo "App noch nicht gebaut — wird jetzt gebaut..."
+  npm run build
+fi
+
+URL="http://localhost:3000"
+
+echo ""
+echo -e "${BOLD}HLM Trainer${NC}"
+echo "════════════════════════"
+echo -e "  ${GREEN}●${NC} Läuft auf $URL"
+echo "  Zum Beenden: Ctrl + C"
+echo "════════════════════════"
+echo ""
+
+# Open browser after 1 second
+(sleep 1 && open "$URL") &
+
+# Serve — npx will auto-download serve if not cached, no install needed
+npx --yes serve dist -l 3000 -s

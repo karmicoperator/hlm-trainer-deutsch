@@ -1,0 +1,125 @@
+#!/bin/bash
+# shellcheck disable=SC1091
+set -e
+cd "$(dirname "$0")"
+
+BOLD='\033[1m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m' # no colour
+
+ok()   { echo -e "${GREEN}✓${NC} $*"; }
+info() { echo -e "  → $*"; }
+warn() { echo -e "${YELLOW}⚠${NC}  $*"; }
+fail() { echo -e "${RED}✗${NC}  $*"; }
+
+echo ""
+echo -e "${BOLD}HLM Trainer — Erstinstallation${NC}"
+echo "════════════════════════════════"
+echo ""
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. Ensure Node.js is available
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Helper: try to activate nvm if it exists
+try_nvm() {
+  if [ -s "$HOME/.nvm/nvm.sh" ]; then
+    source "$HOME/.nvm/nvm.sh"
+    return 0
+  fi
+  return 1
+}
+
+# Helper: source Homebrew shellenv so brew is on PATH right after install
+source_brew() {
+  for BREW_BIN in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [ -x "$BREW_BIN" ]; then
+      eval "$("$BREW_BIN" shellenv)"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Helper: download and install the official Node.js LTS .pkg (no Homebrew needed)
+install_node_pkg() {
+  local NODE_VERSION="22.16.0"
+  local PKG_URL="https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}.pkg"
+  local PKG_FILE="/tmp/node-installer.pkg"
+
+  info "Downloading Node.js v${NODE_VERSION} from nodejs.org..."
+  if ! curl -# -L -o "$PKG_FILE" "$PKG_URL"; then
+    fail "Download failed. Check your internet connection."
+    exit 1
+  fi
+
+  info "Installing Node.js (you may be asked for your Mac password)..."
+  sudo installer -pkg "$PKG_FILE" -target /
+  rm -f "$PKG_FILE"
+
+  # Node installer puts binaries in /usr/local/bin on Intel, same on Apple Silicon
+  export PATH="/usr/local/bin:$PATH"
+}
+
+if command -v node &>/dev/null; then
+  ok "Node.js $(node -v) already installed"
+else
+  warn "Node.js not found — installing now..."
+  echo ""
+
+  if try_nvm; then
+    info "Using nvm to install Node.js LTS..."
+    nvm install --lts --no-progress
+    nvm use --lts
+  elif source_brew; then
+    info "Using Homebrew to install Node.js..."
+    brew install node
+  else
+    info "Installing Node.js directly (no Homebrew required)..."
+    install_node_pkg
+  fi
+
+  # Re-source brew PATH in case it was just set up
+  source_brew || true
+
+  if ! command -v node &>/dev/null; then
+    fail "Node.js installation failed. Please install it manually:"
+    echo ""
+    echo "    https://nodejs.org  →  Download → macOS Installer"
+    echo ""
+    echo "Then run ./setup again."
+    exit 1
+  fi
+
+  ok "Node.js $(node -v) installed"
+fi
+
+echo ""
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Install npm dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+
+info "Installing dependencies (this takes ~30 seconds the first time)..."
+npm install --silent
+ok "Dependencies installed"
+echo ""
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. Build the app
+# ─────────────────────────────────────────────────────────────────────────────
+
+info "Building app..."
+npm run build
+ok "Build complete"
+
+echo ""
+echo "════════════════════════════════"
+echo -e "${BOLD}  Setup fertig!${NC}"
+echo ""
+echo "  Nächster Schritt: Doppelklick auf"
+echo -e "  ${BOLD}start${NC}  — oder im Terminal: ./start"
+echo "════════════════════════════════"
+echo ""
